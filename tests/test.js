@@ -1,0 +1,22 @@
+"use strict";
+const assert=require("assert");const C=require("../assets/core.js");let n=0;
+function t(nome,fn){fn();n++;console.log("ok "+n+": "+nome);}
+t("escape de HTML",()=>assert.strictEqual(C.escapeHtml('<img src=x onerror="a">'),"&lt;img src=x onerror=&quot;a&quot;&gt;"));
+t("data real",()=>{assert.strictEqual(C.dataValida("2026-02-29"),false);assert.strictEqual(C.dataValida("2026-12-10"),true);});
+t("seção desconhecida falha",()=>assert.ok(C.validar("nada",{}).length));
+t("número negativo falha quando existe campo numérico",()=>{const c=C.SCHEMA.find(c=>c.campos.some(f=>f.tipo==="money"||f.tipo==="int"));if(!c)return;const f=c.campos.find(f=>f.tipo==="money"||f.tipo==="int");const a={};a[f.nome]=-1;assert.ok(C.validar(c.chave,a).some(e=>e.includes(f.rotulo)));});
+t("normaliza texto e vazio",()=>{const c=C.SCHEMA[0];const a={id:" 9 "};a[c.tituloCampo]="  Valor  ";const s=C.normalizar(c.chave,a);assert.strictEqual(s.id,"9");assert.strictEqual(s[c.tituloCampo],"Valor");});
+t("semana digitada fora da faixa falha",()=>assert.ok(C.validar("memorias",{semana:60,data:"2026-12-10",titulo:"X"}).length));
+t("semana quebrada falha",()=>assert.ok(C.validar("memorias",{semana:12.5,data:"2026-12-10",titulo:"X"}).length));
+t("memória válida",()=>assert.deepStrictEqual(C.validar("memorias",{semana:12,data:"2026-12-10",titulo:"Primeira foto"}),[]));
+t("modelo não tem campo de saúde",()=>{const nomes=C.SCHEMA.flatMap(c=>c.campos.map(f=>f.nome));["sintoma","exame","peso","pressao","diagnostico","medicamento"].forEach(n=>assert.ok(!nomes.includes(n),n));});
+const estado={memorias:[{semana:12,data:"2026-12-01",titulo:"A",carta:"Oi"},{semana:12,data:"2026-12-03",titulo:"B"},{semana:16,data:"2026-12-09",titulo:"C"}],compromissos:[{data:"2026-12-20",titulo:"Consulta",feito:false},{data:"2026-12-01",titulo:"Passado",feito:false}],enxoval:[{item:"Body",valor:80,comprado:true},{item:"Carrinho",valor:900,comprado:false}]};
+t("semanas distintas",()=>assert.strictEqual(C.resumo(estado,"2026-12-10").semanas,2));
+t("cartas contadas",()=>assert.strictEqual(C.resumo(estado,"2026-12-10").cartas,1));
+t("compromisso passado fora do futuro",()=>assert.strictEqual(C.resumo(estado,"2026-12-10").compromissosFuturos,1));
+t("gasto só do comprado",()=>assert.strictEqual(C.resumo(estado,"2026-12-10").gastoEnxoval,80));
+t("enxoval pendente",()=>assert.strictEqual(C.resumo(estado,"2026-12-10").enxovalPendente,1));
+t("vazio não quebra",()=>assert.strictEqual(C.resumo({},"2026-12-10").memorias,0));
+t("CSV seguro contra fórmula",()=>{const c=C.SCHEMA[0];const item={id:"1"};item[c.tituloCampo]="=2+2";const estado={};estado[c.chave]=[item];const csv=C.gerarCSV(estado);assert.ok(csv.startsWith("\ufeff"));assert.ok(csv.includes("'=2+2"));assert.ok(csv.includes("Seção"));});
+t("CSV dobra aspas",()=>{const c=C.SCHEMA[0];const item={id:"1"};item[c.tituloCampo]='a"b';const estado={};estado[c.chave]=[item];assert.ok(C.gerarCSV(estado).includes('a""b'));});
+console.log(n+"/"+n+" testes passaram.");
